@@ -12,7 +12,7 @@ public interface NotificacaoRepository extends JpaRepository<NotificacaoEntity, 
     @Query("""
         SELECT n
         FROM NotificacaoEntity n
-        WHERE n.usuario.id_usuario = :idUsuario
+        WHERE n.usuario.idUsuario = :idUsuario
         ORDER BY n.dataCriacao DESC
     """)
     List<NotificacaoEntity> buscarPorUsuario(
@@ -23,7 +23,7 @@ public interface NotificacaoRepository extends JpaRepository<NotificacaoEntity, 
     @Query("""
         SELECT n
         FROM NotificacaoEntity n
-        WHERE n.usuario.id_usuario = :idUsuario
+        WHERE n.usuario.idUsuario = :idUsuario
           AND n.lida = false
         ORDER BY n.dataCriacao DESC
     """)
@@ -35,7 +35,7 @@ public interface NotificacaoRepository extends JpaRepository<NotificacaoEntity, 
     @Query("""
         SELECT COUNT(n)
         FROM NotificacaoEntity n
-        WHERE n.usuario.id_usuario = :idUsuario
+        WHERE n.usuario.idUsuario = :idUsuario
           AND n.lida = false
     """)
     long contarNaoLidas(

@@ -5,6 +5,7 @@ import com.bicoja.bicoja.vaga.dto.VagaRequestDTO;
 import com.bicoja.bicoja.vaga.dto.VagaResponseDTO;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,16 +21,22 @@ public class VagaController {
     }
 
     @PostMapping
-    public ResponseEntity<Void> criarVaga(@RequestBody VagaRequestDTO dto) {
+    public ResponseEntity<Void> criarVaga(
+            @RequestBody VagaRequestDTO dto,
+            Authentication authentication) {
 
-        vagaService.criarVaga(dto);
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        vagaService.criarVaga(dto, idUsuario);
 
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @GetMapping("/profissional/{idUsuario}")
+    @GetMapping("/profissional")
     public ResponseEntity<List<VagaResponseDTO>> buscarVagasPorProfissional(
-            @PathVariable Integer idUsuario) {
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         List<VagaResponseDTO> vagas =
                 vagaService.buscarVagasPorProfissional(idUsuario);
@@ -37,10 +44,12 @@ public class VagaController {
         return ResponseEntity.ok(vagas);
     }
 
-    @GetMapping("/contratante/{idUsuario}")
+    @GetMapping("/contratante")
     public ResponseEntity<List<VagaResponseDTO>> buscarVagasPorContratante(
-            @PathVariable Integer idUsuario,
-            @RequestParam StatusVaga status) {
+            @RequestParam StatusVaga status,
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         List<VagaResponseDTO> vagas =
                 vagaService.buscarVagasPorContratante(idUsuario, status);
@@ -51,12 +60,14 @@ public class VagaController {
     @PatchMapping("/{id}/status")
     public ResponseEntity<Void> atualizarStatus(
             @PathVariable Integer id,
-            @RequestBody AtualizarStatusVagaDTO dto) {
+            @RequestBody AtualizarStatusVagaDTO dto,
+            Authentication authentication) {
 
-        vagaService.atualizarStatus(id, dto.status());
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        vagaService.atualizarStatus(id, dto.status(), idUsuario);
 
         return ResponseEntity.noContent().build();
-
     }
 
 }

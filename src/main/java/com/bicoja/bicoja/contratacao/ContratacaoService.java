@@ -1,16 +1,19 @@
 package com.bicoja.bicoja.contratacao;
 
+import java.time.LocalDateTime;
 import java.util.List;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.bicoja.bicoja.contratacao.dto.ContratacaoResponseDTO;
 import com.bicoja.bicoja.notificacao.NotificacaoService;
+import com.bicoja.bicoja.profissional.ProfissionalEntity;
+import com.bicoja.bicoja.vaga.VagaEntity;
 
 import lombok.RequiredArgsConstructor;
-import com.bicoja.bicoja.vaga.VagaEntity;
-import com.bicoja.bicoja.profissional.ProfissionalEntity;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -30,7 +33,8 @@ public class ContratacaoService {
         );
 
         if (existe) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Já existe uma contratação para este profissional nesta vaga."
             );
         }
@@ -44,7 +48,6 @@ public class ContratacaoService {
         return contratacaoRepository.save(contratacao);
     }
 
-    // Lista todas as contratações de um profissional
     @Transactional(readOnly = true)
     public List<ContratacaoResponseDTO> listarPorProfissional(Integer idUsuario) {
 
@@ -54,7 +57,6 @@ public class ContratacaoService {
                 .toList();
     }
 
-    // Lista as contratações de um profissional por status
     @Transactional(readOnly = true)
     public List<ContratacaoResponseDTO> listarPorProfissionalEStatus(
             Integer idUsuario,
@@ -66,54 +68,51 @@ public class ContratacaoService {
                 .toList();
     }
 
-    // Consulta uma contratação específica
     @Transactional(readOnly = true)
-    public ContratacaoResponseDTO buscarPorId(Integer idContratacao, Integer idUsuario) {
+    public ContratacaoResponseDTO buscarPorId(
+            Integer idContratacao,
+            Integer idUsuario) {
 
-        ContratacaoEntity contratacao = contratacaoRepository.findById(idContratacao)
-                .orElseThrow(() -> new RuntimeException("Contratação não encontrada."));
+        ContratacaoEntity contratacao = buscarContratacao(idContratacao);
 
-        if (!contratacao.getProfissional().getId_usuario().equals(idUsuario)) {
-            throw new RuntimeException("Você não tem permissão para visualizar esta contratação.");
-        }
+        verificarProprietario(contratacao, idUsuario);
 
         return ContratacaoResponseDTO.fromEntity(contratacao);
     }
 
-    // Profissional aceita ou recusa a contratação
     @Transactional
     public ContratacaoResponseDTO atualizarStatus(
             Integer idContratacao,
             Integer idUsuario,
             StatusContratacao novoStatus) {
 
-        ContratacaoEntity contratacao = contratacaoRepository.findById(idContratacao)
-                .orElseThrow(() -> new RuntimeException("Contratação não encontrada."));
+        ContratacaoEntity contratacao = buscarContratacao(idContratacao);
 
-        // Verifica se a contratação pertence ao profissional
-        if (!contratacao.getProfissional().getId_usuario().equals(idUsuario)) {
-            throw new RuntimeException("Você não tem permissão para alterar esta contratação.");
-        }
+        verificarProprietario(contratacao, idUsuario);
 
-        // Só permite decisão enquanto aguarda aceite
         if (contratacao.getStatus() != StatusContratacao.AGUARDANDO_ACEITE) {
-            throw new RuntimeException("Esta contratação já recebeu uma decisão.");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Esta contratação já recebeu uma decisão."
+            );
         }
 
-        // Só permite ACEITA ou RECUSADA
         if (novoStatus != StatusContratacao.ACEITA
                 && novoStatus != StatusContratacao.RECUSADA) {
-            throw new RuntimeException("Status inválido. Utilize ACEITA ou RECUSADA.");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Status inválido. Utilize ACEITA ou RECUSADA."
+            );
         }
 
         contratacao.setStatus(novoStatus);
 
         ContratacaoEntity salva = contratacaoRepository.save(contratacao);
 
-        // Identifica o contratante através da vaga
         Integer idContratante = contratacao.getVaga()
                 .getContratante()
-                .getId_usuario();
+                .getIdUsuario();
 
         String mensagem;
 
@@ -129,9 +128,70 @@ public class ContratacaoService {
                     + contratacao.getVaga().getTitulo() + "'.";
         }
 
-        // Notifica o contratante
         notificacaoService.criar(idContratante, mensagem);
 
         return ContratacaoResponseDTO.fromEntity(salva);
+    }
+
+    @Transactional
+    public ContratacaoResponseDTO concluir(
+            Integer idContratacao,
+            Integer idUsuario) {
+
+        ContratacaoEntity contratacao = buscarContratacao(idContratacao);
+
+        Integer idContratante = contratacao.getVaga()
+                .getContratante()
+                .getIdUsuario();
+
+        if (!idContratante.equals(idUsuario)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Somente o contratante responsável pode concluir esta contratação."
+            );
+        }
+
+        if (contratacao.getStatus() != StatusContratacao.ACEITA) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Somente uma contratação aceita pode ser concluída."
+            );
+        }
+
+        contratacao.setStatus(StatusContratacao.CONCLUIDA);
+        contratacao.setDataConclusao(LocalDateTime.now());
+
+        ContratacaoEntity salva = contratacaoRepository.save(contratacao);
+
+        Integer idProfissional = contratacao.getProfissional().getId_usuario();
+
+        String mensagem = "A contratação da vaga '"
+                + contratacao.getVaga().getTitulo()
+                + "' foi marcada como concluída pelo contratante.";
+
+        notificacaoService.criar(idProfissional, mensagem);
+
+        return ContratacaoResponseDTO.fromEntity(salva);
+    }
+
+    private ContratacaoEntity buscarContratacao(Integer id) {
+
+        return contratacaoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Contratação não encontrada."
+                ));
+    }
+
+    private void verificarProprietario(
+            ContratacaoEntity contratacao,
+            Integer idUsuario) {
+
+        if (!contratacao.getProfissional().getId_usuario().equals(idUsuario)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você não tem permissão para acessar esta contratação."
+            );
+        }
     }
 }

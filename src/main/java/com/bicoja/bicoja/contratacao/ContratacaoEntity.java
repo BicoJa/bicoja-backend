@@ -38,6 +38,9 @@ public class ContratacaoEntity {
     @Column(nullable = false, updatable = false)
     private LocalDateTime dataContratacao;
 
+    @Column
+    private LocalDateTime dataConclusao;
+
     @PrePersist
     public void prePersist() {
         this.dataContratacao = LocalDateTime.now();

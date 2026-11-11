@@ -14,7 +14,7 @@ public interface AvaliacaoProfissionalRepository
     @Query("""
         SELECT a
         FROM AvaliacaoProfissionalEntity a
-        WHERE a.profissional.id_usuario = :idUsuario
+        WHERE a.contratacao.profissional.id_usuario = :idUsuario
     """)
     List<AvaliacaoProfissionalEntity> buscarPorProfissional(
             @Param("idUsuario") Integer idUsuario

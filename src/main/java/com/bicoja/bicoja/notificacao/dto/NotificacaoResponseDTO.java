@@ -13,7 +13,7 @@ public record NotificacaoResponseDTO(
     public static NotificacaoResponseDTO fromEntity(NotificacaoEntity notificacao) {
         return new NotificacaoResponseDTO(
                 notificacao.getId(),
-                notificacao.getUsuario().getId_usuario(),
+                notificacao.getUsuario().getIdUsuario(),
                 notificacao.getMensagem(),
                 notificacao.getDataCriacao(),
                 notificacao.getLida()

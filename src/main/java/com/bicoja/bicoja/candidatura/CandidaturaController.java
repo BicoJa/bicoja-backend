@@ -3,13 +3,14 @@ package com.bicoja.bicoja.candidatura;
 import java.util.List;
 
 import com.bicoja.bicoja.candidatura.dto.AtualizarStatusCandidaturaDTO;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
 import com.bicoja.bicoja.candidatura.dto.CandidaturaResponseDTO;
 
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/candidatura")
@@ -22,7 +23,9 @@ public class CandidaturaController {
     @PostMapping
     public ResponseEntity<CandidaturaResponseDTO> criar(
             @RequestParam Integer idVaga,
-            @RequestParam Integer idUsuario) {
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         CandidaturaResponseDTO resposta =
                 candidaturaService.criar(idVaga, idUsuario);
@@ -30,57 +33,81 @@ public class CandidaturaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(resposta);
     }
 
-    // Listar candidaturas de um profissional
-    @GetMapping("/profissional/{idUsuario}")
+    // Listar candidaturas do profissional autenticado
+    @GetMapping("/profissional")
     public ResponseEntity<List<CandidaturaResponseDTO>> listarPorProfissional(
-            @PathVariable Integer idUsuario) {
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         return ResponseEntity.ok(
                 candidaturaService.listarPorProfissional(idUsuario)
         );
     }
 
-    // Listar profissionais que se candidataram a uma vaga
+    // Listar candidaturas recebidas em uma vaga
     @GetMapping("/vaga/{idVaga}")
     public ResponseEntity<List<CandidaturaResponseDTO>> listarPorVaga(
-            @PathVariable Integer idVaga) {
+            @PathVariable Integer idVaga,
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                candidaturaService.listarPorVaga(idVaga)
+                candidaturaService.listarPorVaga(idVaga, idUsuario)
         );
     }
 
+    // Aceitar ou recusar candidatura
     @PatchMapping("/{id}/status")
     public ResponseEntity<CandidaturaResponseDTO> atualizarStatus(
             @PathVariable Integer id,
-            @RequestBody AtualizarStatusCandidaturaDTO dto) {
+            @RequestBody AtualizarStatusCandidaturaDTO dto,
+            Authentication authentication) {
 
-        CandidaturaResponseDTO resposta = candidaturaService.atualizarStatus(
-                id,
-                dto.idUsuario(),
-                dto.status()
-        );
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        CandidaturaResponseDTO resposta =
+                candidaturaService.atualizarStatus(
+                        id,
+                        idUsuario,
+                        dto.status()
+                );
 
         return ResponseEntity.ok(resposta);
     }
 
-    @GetMapping("/profissional/{idUsuario}/status")
+    // Listar candidaturas do profissional por status
+    @GetMapping("/profissional/status")
     public ResponseEntity<List<CandidaturaResponseDTO>> listarPorProfissionalEStatus(
-            @PathVariable Integer idUsuario,
-            @RequestParam StatusCandidatura status) {
+            @RequestParam StatusCandidatura status,
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                candidaturaService.listarPorProfissionalEStatus(idUsuario, status)
+                candidaturaService.listarPorProfissionalEStatus(
+                        idUsuario,
+                        status
+                )
         );
     }
 
+    // Listar candidaturas de uma vaga por status
     @GetMapping("/vaga/{idVaga}/status")
     public ResponseEntity<List<CandidaturaResponseDTO>> listarPorVagaEStatus(
             @PathVariable Integer idVaga,
-            @RequestParam StatusCandidatura status) {
+            @RequestParam StatusCandidatura status,
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                candidaturaService.listarPorVagaEStatus(idVaga, status)
+                candidaturaService.listarPorVagaEStatus(
+                        idVaga,
+                        idUsuario,
+                        status
+                )
         );
     }
 
@@ -88,12 +115,12 @@ public class CandidaturaController {
     @PatchMapping("/{id}/cancelar")
     public ResponseEntity<CandidaturaResponseDTO> cancelar(
             @PathVariable Integer id,
-            @RequestParam Integer idUsuario) {
+            Authentication authentication) {
 
-        CandidaturaResponseDTO resposta = candidaturaService.cancelar(
-                id,
-                idUsuario
-        );
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        CandidaturaResponseDTO resposta =
+                candidaturaService.cancelar(id, idUsuario);
 
         return ResponseEntity.ok(resposta);
     }

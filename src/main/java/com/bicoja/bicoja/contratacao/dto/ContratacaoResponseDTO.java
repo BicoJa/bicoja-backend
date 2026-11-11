@@ -14,7 +14,8 @@ public record ContratacaoResponseDTO(
         Integer idProfissional,
         String nomeProfissional,
         StatusContratacao status,
-        LocalDateTime dataContratacao
+        LocalDateTime dataContratacao,
+        LocalDateTime dataConclusao
 ) {
 
     public static ContratacaoResponseDTO fromEntity(ContratacaoEntity contratacao) {
@@ -27,7 +28,8 @@ public record ContratacaoResponseDTO(
                 contratacao.getProfissional().getId_usuario(),
                 contratacao.getProfissional().getUsuario().getNome(),
                 contratacao.getStatus(),
-                contratacao.getDataContratacao()
+                contratacao.getDataContratacao(),
+                contratacao.getDataConclusao()
         );
     }
 }

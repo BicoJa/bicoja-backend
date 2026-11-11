@@ -2,12 +2,13 @@ package com.bicoja.bicoja.notificacao;
 
 import java.util.List;
 
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
 import com.bicoja.bicoja.notificacao.dto.NotificacaoResponseDTO;
 
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/notificacao")
@@ -16,34 +17,55 @@ public class NotificacaoController {
 
     private final NotificacaoService notificacaoService;
 
-    @GetMapping("/{idUsuario}")
+    // Lista todas as notificações do usuário autenticado
+    @GetMapping
     public ResponseEntity<List<NotificacaoResponseDTO>> listar(
-            @PathVariable Integer idUsuario) {
+            Authentication authentication) {
 
-        return ResponseEntity.ok(notificacaoService.listar(idUsuario));
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        return ResponseEntity.ok(
+                notificacaoService.listar(idUsuario)
+        );
     }
 
-    @GetMapping("/{idUsuario}/nao-lidas")
+    // Lista notificações não lidas
+    @GetMapping("/nao-lidas")
     public ResponseEntity<List<NotificacaoResponseDTO>> listarNaoLidas(
-            @PathVariable Integer idUsuario) {
+            Authentication authentication) {
 
-        return ResponseEntity.ok(notificacaoService.listarNaoLidas(idUsuario));
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        return ResponseEntity.ok(
+                notificacaoService.listarNaoLidas(idUsuario)
+        );
     }
 
-    @GetMapping("/{idUsuario}/contar-nao-lidas")
+    // Conta notificações não lidas
+    @GetMapping("/contar-nao-lidas")
     public ResponseEntity<Long> contarNaoLidas(
-            @PathVariable Integer idUsuario) {
+            Authentication authentication) {
 
-        return ResponseEntity.ok(notificacaoService.contarNaoLidas(idUsuario));
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        return ResponseEntity.ok(
+                notificacaoService.contarNaoLidas(idUsuario)
+        );
     }
 
+    // Marca uma notificação como lida
     @PatchMapping("/{idNotificacao}/lida")
     public ResponseEntity<NotificacaoResponseDTO> marcarComoLida(
             @PathVariable Integer idNotificacao,
-            @RequestParam Integer idUsuario) {
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                notificacaoService.marcarComoLida(idNotificacao, idUsuario)
+                notificacaoService.marcarComoLida(
+                        idNotificacao,
+                        idUsuario
+                )
         );
     }
 }

@@ -12,7 +12,6 @@ import com.bicoja.bicoja.avaliacaoprofissional.dto.AvaliacaoProfissionalResponse
 import com.bicoja.bicoja.contratacao.ContratacaoEntity;
 import com.bicoja.bicoja.contratacao.ContratacaoRepository;
 import com.bicoja.bicoja.contratacao.StatusContratacao;
-import com.bicoja.bicoja.usuario.UsuarioEntity;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,39 +37,35 @@ public class AvaliacaoProfissionalService {
         ContratacaoEntity contratacao = contratacaoRepository.findById(idContratacao)
                 .orElseThrow(() -> new RuntimeException("Contratação não encontrada."));
 
-        // Verificar se o usuário é o contratante dono da vaga
+        // Verificar se o usuário é o contratante responsável
         Integer idContratante = contratacao.getVaga()
-                .getContratante().getId_usuario();
+                .getContratante().getIdUsuario();
 
         if (!idContratante.equals(idUsuario)) {
-            throw new RuntimeException("Você não tem permissão para avaliar este profissional.");
+            throw new RuntimeException(
+                    "Você não tem permissão para avaliar este profissional.");
         }
 
-        // Verificar se a contratação foi aceita
-        if (contratacao.getStatus() != StatusContratacao.ACEITA) {
-            throw new RuntimeException("Só é possível avaliar após o profissional aceitar o contrato.");
+        // Verificar se a contratação foi concluída
+        if (contratacao.getStatus() != StatusContratacao.CONCLUIDA) {
+            throw new RuntimeException(
+                    "Só é possível avaliar após a conclusão da contratação.");
         }
 
         // Impedir avaliação duplicada
         if (avaliacaoRepository.existsByContratacao_Id(idContratacao)) {
-            throw new RuntimeException("Esta contratação já possui uma avaliação.");
+            throw new RuntimeException(
+                    "Esta contratação já possui uma avaliação.");
         }
-
-        // Obter o contratante como avaliador
-        UsuarioEntity avaliador = contratacao.getVaga()
-                .getContratante().getUsuario();
 
         // Criar avaliação
         AvaliacaoProfissionalEntity avaliacao = new AvaliacaoProfissionalEntity();
         avaliacao.setContratacao(contratacao);
-        avaliacao.setAvaliador(avaliador);
-        avaliacao.setProfissional(contratacao.getProfissional());
         avaliacao.setNota(dados.nota());
-        avaliacao.setComentario(dados.comentario());
 
         AvaliacaoProfissionalEntity salva = avaliacaoRepository.save(avaliacao);
 
-        // Recalcular média do profissional
+        // Atualizar média do profissional
         atualizarMedia(contratacao.getProfissional().getId_usuario());
 
         return AvaliacaoProfissionalResponseDTO.fromEntity(salva);
@@ -80,6 +75,10 @@ public class AvaliacaoProfissionalService {
 
         List<AvaliacaoProfissionalEntity> avaliacoes =
                 avaliacaoRepository.buscarPorProfissional(idProfissional);
+
+        if (avaliacoes.isEmpty()) {
+            return;
+        }
 
         BigDecimal soma = avaliacoes.stream()
                 .map(avaliacao -> BigDecimal.valueOf(avaliacao.getNota()))
@@ -91,7 +90,10 @@ public class AvaliacaoProfissionalService {
                 RoundingMode.HALF_UP
         );
 
-        var profissional = avaliacoes.get(0).getProfissional();
+        var profissional = avaliacoes.get(0)
+                .getContratacao()
+                .getProfissional();
+
         profissional.setAvaliacao(media);
     }
 }

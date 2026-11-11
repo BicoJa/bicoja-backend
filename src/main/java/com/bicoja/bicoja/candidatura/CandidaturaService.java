@@ -2,19 +2,21 @@ package com.bicoja.bicoja.candidatura;
 
 import java.util.List;
 
+import com.bicoja.bicoja.candidatura.dto.CandidaturaResponseDTO;
 import com.bicoja.bicoja.contratacao.ContratacaoService;
 import com.bicoja.bicoja.notificacao.NotificacaoService;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.bicoja.bicoja.candidatura.dto.CandidaturaResponseDTO;
 import com.bicoja.bicoja.profissional.ProfissionalEntity;
 import com.bicoja.bicoja.profissional.ProfissionalRepository;
+import com.bicoja.bicoja.vaga.StatusVaga;
 import com.bicoja.bicoja.vaga.VagaEntity;
 import com.bicoja.bicoja.vaga.VagaRepository;
-import com.bicoja.bicoja.vaga.StatusVaga;
 
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -27,22 +29,36 @@ public class CandidaturaService {
     private final ContratacaoService contratacaoService;
 
     // Criar candidatura
-    public CandidaturaResponseDTO criar(Integer idVaga, Integer idUsuario) {
+    @Transactional
+    public CandidaturaResponseDTO criar(
+            Integer idVaga,
+            Integer idUsuario) {
 
         VagaEntity vaga = vagaRepository.findById(idVaga)
-                .orElseThrow(() -> new RuntimeException("Vaga não encontrada."));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Vaga não encontrada."
+                ));
 
-        ProfissionalEntity profissional = profissionalRepository.findById(idUsuario)
-                .orElseThrow(() -> new RuntimeException("Profissional não encontrado."));
+        ProfissionalEntity profissional =
+                profissionalRepository.findById(idUsuario)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Perfil profissional não encontrado."
+                        ));
 
         if (vaga.getStatus() != StatusVaga.ABERTA) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Não é possível se candidatar a uma vaga que não está aberta."
             );
         }
 
         if (candidaturaRepository.existeCandidatura(idVaga, idUsuario)) {
-            throw new RuntimeException("Você já se candidatou a esta vaga.");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Você já se candidatou a esta vaga."
+            );
         }
 
         CandidaturaEntity candidatura = new CandidaturaEntity();
@@ -54,7 +70,7 @@ public class CandidaturaService {
         CandidaturaEntity salva = candidaturaRepository.save(candidatura);
 
         notificacaoService.criar(
-                vaga.getContratante().getId_usuario(),
+                vaga.getContratante().getIdUsuario(),
                 profissional.getUsuario().getNome()
                         + " se candidatou à sua vaga: "
                         + vaga.getTitulo()
@@ -64,7 +80,9 @@ public class CandidaturaService {
     }
 
     // Listar candidaturas de um profissional
-    public List<CandidaturaResponseDTO> listarPorProfissional(Integer idUsuario) {
+    @Transactional(readOnly = true)
+    public List<CandidaturaResponseDTO> listarPorProfissional(
+            Integer idUsuario) {
 
         return candidaturaRepository.buscarPorProfissional(idUsuario)
                 .stream()
@@ -73,7 +91,14 @@ public class CandidaturaService {
     }
 
     // Listar profissionais que se candidataram a uma vaga
-    public List<CandidaturaResponseDTO> listarPorVaga(Integer idVaga) {
+    @Transactional(readOnly = true)
+    public List<CandidaturaResponseDTO> listarPorVaga(
+            Integer idVaga,
+            Integer idUsuario) {
+
+        VagaEntity vaga = buscarVaga(idVaga);
+
+        verificarProprietarioDaVaga(vaga, idUsuario);
 
         return candidaturaRepository.findByVaga_Id(idVaga)
                 .stream()
@@ -88,21 +113,32 @@ public class CandidaturaService {
             Integer idUsuario,
             StatusCandidatura novoStatus) {
 
-        CandidaturaEntity candidatura = candidaturaRepository.findById(idCandidatura)
-                .orElseThrow(() -> new RuntimeException("Candidatura não encontrada."));
+        CandidaturaEntity candidatura =
+                candidaturaRepository.findById(idCandidatura)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Candidatura não encontrada."
+                        ));
 
-        if (!candidatura.getVaga().getContratante().getId_usuario().equals(idUsuario)) {
-            throw new RuntimeException("Você não tem permissão para alterar esta candidatura.");
-        }
+        verificarProprietarioDaVaga(
+                candidatura.getVaga(),
+                idUsuario
+        );
 
         if (candidatura.getStatus() != StatusCandidatura.PENDENTE) {
-            throw new RuntimeException("Esta candidatura já foi respondida.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Esta candidatura já foi respondida."
+            );
         }
 
         if (novoStatus != StatusCandidatura.ACEITA &&
                 novoStatus != StatusCandidatura.RECUSADA) {
 
-            throw new RuntimeException("Status inválido. Utilize ACEITA ou RECUSADA.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Status inválido. Utilize ACEITA ou RECUSADA."
+            );
         }
 
         candidatura.setStatus(novoStatus);
@@ -140,6 +176,7 @@ public class CandidaturaService {
     }
 
     // Buscar candidaturas de um profissional por status
+    @Transactional(readOnly = true)
     public List<CandidaturaResponseDTO> listarPorProfissionalEStatus(
             Integer idUsuario,
             StatusCandidatura status) {
@@ -152,19 +189,32 @@ public class CandidaturaService {
     }
 
     // Cancelar candidatura pelo profissional
+    @Transactional
     public CandidaturaResponseDTO cancelar(
             Integer idCandidatura,
             Integer idUsuario) {
 
-        CandidaturaEntity candidatura = candidaturaRepository.findById(idCandidatura)
-                .orElseThrow(() -> new RuntimeException("Candidatura não encontrada."));
+        CandidaturaEntity candidatura =
+                candidaturaRepository.findById(idCandidatura)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Candidatura não encontrada."
+                        ));
 
-        if (!candidatura.getProfissional().getId_usuario().equals(idUsuario)) {
-            throw new RuntimeException("Você não tem permissão para cancelar esta candidatura.");
+        if (!candidatura.getProfissional()
+                .getId_usuario().equals(idUsuario)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você não tem permissão para cancelar esta candidatura."
+            );
         }
 
         if (candidatura.getStatus() != StatusCandidatura.PENDENTE) {
-            throw new RuntimeException("Somente candidaturas pendentes podem ser canceladas.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Somente candidaturas pendentes podem ser canceladas."
+            );
         }
 
         candidatura.setStatus(StatusCandidatura.CANCELADA);
@@ -175,14 +225,43 @@ public class CandidaturaService {
     }
 
     // Buscar candidaturas de uma vaga por status
+    @Transactional(readOnly = true)
     public List<CandidaturaResponseDTO> listarPorVagaEStatus(
             Integer idVaga,
+            Integer idUsuario,
             StatusCandidatura status) {
+
+        VagaEntity vaga = buscarVaga(idVaga);
+
+        verificarProprietarioDaVaga(vaga, idUsuario);
 
         return candidaturaRepository
                 .buscarPorVagaEStatus(idVaga, status)
                 .stream()
                 .map(CandidaturaResponseDTO::fromEntity)
                 .toList();
+    }
+
+    // Buscar vaga ou retornar 404
+    private VagaEntity buscarVaga(Integer idVaga) {
+
+        return vagaRepository.findById(idVaga)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Vaga não encontrada."
+                ));
+    }
+
+    // Verificar se o usuário autenticado é dono da vaga
+    private void verificarProprietarioDaVaga(
+            VagaEntity vaga,
+            Integer idUsuario) {
+
+        if (!vaga.getContratante().getIdUsuario().equals(idUsuario)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você não tem permissão para acessar as candidaturas desta vaga."
+            );
+        }
     }
 }

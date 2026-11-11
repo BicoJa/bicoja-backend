@@ -1,6 +1,7 @@
 package com.bicoja.bicoja.avaliacaoprofissional;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import com.bicoja.bicoja.avaliacaoprofissional.dto.AvaliacaoProfissionalRequestDTO;
@@ -18,8 +19,10 @@ public class AvaliacaoProfissionalController {
     @PostMapping("/{idContratacao}")
     public ResponseEntity<AvaliacaoProfissionalResponseDTO> avaliar(
             @PathVariable Integer idContratacao,
-            @RequestParam Integer idUsuario,
+            Authentication authentication,
             @RequestBody AvaliacaoProfissionalRequestDTO dados) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
 
         return ResponseEntity.ok(
                 avaliacaoService.avaliar(idContratacao, idUsuario, dados)

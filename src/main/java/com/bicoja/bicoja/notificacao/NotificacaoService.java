@@ -58,7 +58,7 @@ public class NotificacaoService {
         NotificacaoEntity notificacao = notificacaoRepository.findById(idNotificacao)
                 .orElseThrow(() -> new RuntimeException("Notificação não encontrada."));
 
-        if (!notificacao.getUsuario().getId_usuario().equals(idUsuario)) {
+        if (!notificacao.getUsuario().getIdUsuario().equals(idUsuario)) {
             throw new RuntimeException("Você não tem permissão para alterar esta notificação.");
         }
 

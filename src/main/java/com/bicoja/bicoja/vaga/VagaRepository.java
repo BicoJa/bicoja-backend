@@ -14,10 +14,9 @@ public interface VagaRepository extends JpaRepository<VagaEntity, Integer> {
     );
 
     @Query("""
-        SELECT v
-        FROM VagaEntity v
-        WHERE v.contratante.id_usuario = :idUsuario
-          AND v.status = :status
+        SELECT v FROM VagaEntity v
+        WHERE v.contratante.idUsuario = :idUsuario
+        AND v.status = :status
     """)
     List<VagaEntity> buscarPorContratanteEStatus(
             @Param("idUsuario") Integer idUsuario,

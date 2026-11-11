@@ -5,12 +5,11 @@ import com.bicoja.bicoja.avaliacaoprofissional.AvaliacaoProfissionalEntity;
 public record AvaliacaoProfissionalResponseDTO(
         Integer id,
         Integer idContratacao,
-        Integer idAvaliador,
-        String nomeAvaliador,
+        Integer idContratante,
+        String nomeContratante,
         Integer idProfissional,
         String nomeProfissional,
-        Integer nota,
-        String comentario
+        Integer nota
 ) {
 
     public static AvaliacaoProfissionalResponseDTO fromEntity(
@@ -19,12 +18,14 @@ public record AvaliacaoProfissionalResponseDTO(
         return new AvaliacaoProfissionalResponseDTO(
                 avaliacao.getId(),
                 avaliacao.getContratacao().getId(),
-                avaliacao.getAvaliador().getId_usuario(),
-                avaliacao.getAvaliador().getNome(),
-                avaliacao.getProfissional().getId_usuario(),
-                avaliacao.getProfissional().getUsuario().getNome(),
-                avaliacao.getNota(),
-                avaliacao.getComentario()
+                avaliacao.getContratacao().getVaga()
+                        .getContratante().getIdUsuario(),
+                avaliacao.getContratacao().getVaga()
+                        .getContratante().getUsuario().getNome(),
+                avaliacao.getContratacao().getProfissional().getId_usuario(),
+                avaliacao.getContratacao().getProfissional()
+                        .getUsuario().getNome(),
+                avaliacao.getNota()
         );
     }
 }

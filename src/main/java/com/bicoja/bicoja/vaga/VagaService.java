@@ -2,9 +2,9 @@ package com.bicoja.bicoja.vaga;
 
 import com.bicoja.bicoja.contratante.ContratanteEntity;
 import com.bicoja.bicoja.contratante.ContratanteRepository;
+import com.bicoja.bicoja.contratante.ContratanteService;
 import com.bicoja.bicoja.habilidade.HabilidadeEntity;
 import com.bicoja.bicoja.habilidade.HabilidadeRepository;
-
 import com.bicoja.bicoja.profissionalhabilidade.ProfissionalHabilidadeEntity;
 import com.bicoja.bicoja.profissionalhabilidade.ProfissionalHabilidadeRepository;
 import com.bicoja.bicoja.vaga.dto.VagaRequestDTO;
@@ -16,39 +16,45 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class VagaService {
 
     private final VagaRepository vagaRepository;
     private final ContratanteRepository contratanteRepository;
+    private final ContratanteService contratanteService;
     private final HabilidadeRepository habilidadeRepository;
     private final ProfissionalHabilidadeRepository profissionalHabilidadeRepository;
 
     public VagaService(
             VagaRepository vagaRepository,
             ContratanteRepository contratanteRepository,
+            ContratanteService contratanteService,
             HabilidadeRepository habilidadeRepository,
             ProfissionalHabilidadeRepository profissionalHabilidadeRepository) {
 
         this.vagaRepository = vagaRepository;
         this.contratanteRepository = contratanteRepository;
+        this.contratanteService = contratanteService;
         this.habilidadeRepository = habilidadeRepository;
         this.profissionalHabilidadeRepository = profissionalHabilidadeRepository;
     }
 
-    public void criarVaga(VagaRequestDTO dto) {
+    @Transactional
+    public void criarVaga(VagaRequestDTO dto, Integer idUsuario) {
 
-        // Busca o contratante
+        // Cria o perfil de contratante caso ainda não exista.
+        contratanteService.criarPerfilSeNaoExistir(idUsuario);
+
+        // Busca o contratante autenticado.
         ContratanteEntity contratante = contratanteRepository
-                .findById(dto.idUsuario())
+                .findById(idUsuario)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Contratante não encontrado."
                 ));
 
-        // Busca a habilidade
+        // Busca a habilidade.
         HabilidadeEntity habilidade = habilidadeRepository
                 .findByNome(dto.habilidade())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -56,7 +62,7 @@ public class VagaService {
                         "Habilidade não encontrada."
                 ));
 
-        // Monta a vaga
+        // Monta a vaga.
         VagaEntity vaga = new VagaEntity();
 
         vaga.setContratante(contratante);
@@ -65,30 +71,28 @@ public class VagaService {
         vaga.setDescricao(dto.descricao());
         vaga.setEndereco(dto.endereco());
 
-        // Salva no banco
         vagaRepository.save(vaga);
     }
 
     @Transactional(readOnly = true)
     public List<VagaResponseDTO> buscarVagasPorProfissional(Integer idUsuario) {
 
-        // Busca as habilidades do profissional
+        // Busca as habilidades do profissional.
         List<ProfissionalHabilidadeEntity> habilidades =
-                profissionalHabilidadeRepository.
-                        buscarPorIdUsuario(idUsuario);
+                profissionalHabilidadeRepository.buscarPorIdUsuario(idUsuario);
 
-        // Se não possuir habilidades, retorna uma lista vazia
+        // Se não possuir habilidades, retorna uma lista vazia.
         if (habilidades.isEmpty()) {
             return List.of();
         }
 
-        // Extrai os IDs das habilidades
+        // Extrai os IDs das habilidades.
         List<Integer> habilidadesIds = habilidades.stream()
                 .map(ph -> ph.getHabilidade().getId())
                 .distinct()
                 .toList();
 
-        // Busca as vagas abertas que correspondem às habilidades
+        // Busca vagas abertas compatíveis com as habilidades.
         return vagaRepository
                 .findDistinctByHabilidade_IdInAndStatus(
                         habilidadesIds,
@@ -100,12 +104,24 @@ public class VagaService {
     }
 
     @Transactional
-    public void atualizarStatus(Integer idVaga, StatusVaga novoStatus) {
+    public void atualizarStatus(
+            Integer idVaga,
+            StatusVaga novoStatus,
+            Integer idUsuario) {
 
         VagaEntity vaga = vagaRepository.findById(idVaga)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Vaga não encontrada"
+                        HttpStatus.NOT_FOUND,
+                        "Vaga não encontrada."
                 ));
+
+        // Verifica se a vaga pertence ao usuário autenticado.
+        if (!vaga.getContratante().getIdUsuario().equals(idUsuario)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você não tem permissão para alterar esta vaga."
+            );
+        }
 
         if (vaga.getStatus() != StatusVaga.ABERTA) {
             throw new ResponseStatusException(
@@ -142,6 +158,6 @@ public class VagaService {
                 .buscarPorContratanteEStatus(idUsuario, status)
                 .stream()
                 .map(VagaResponseDTO::fromEntity)
-                .collect(Collectors.toList());
+                .toList();
     }
 }
