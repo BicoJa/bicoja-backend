@@ -88,4 +88,15 @@ public class ContratacaoController {
                 contratacaoService.concluir(id, idUsuario)
         );
     }
+    @GetMapping("/vaga/{idVaga}")
+    public ResponseEntity<List<ContratacaoResponseDTO>> listarPorVaga(
+            @PathVariable Integer idVaga,
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        return ResponseEntity.ok(
+                contratacaoService.listarPorVaga(idVaga, idUsuario)
+        );
+    }
 }

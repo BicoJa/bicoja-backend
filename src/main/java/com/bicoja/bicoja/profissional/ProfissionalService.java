@@ -3,6 +3,7 @@ package com.bicoja.bicoja.profissional;
 import com.bicoja.bicoja.habilidade.HabilidadeEntity;
 import com.bicoja.bicoja.habilidade.HabilidadeRepository;
 import com.bicoja.bicoja.profissional.dto.CriarProfissionalDTO;
+import com.bicoja.bicoja.profissional.dto.ProfissionalAvaliacaoDTO;
 import com.bicoja.bicoja.profissionalhabilidade.ProfissionalHabilidadeEntity;
 import com.bicoja.bicoja.profissionalhabilidade.ProfissionalHabilidadeId;
 import com.bicoja.bicoja.profissionalhabilidade.ProfissionalHabilidadeRepository;
@@ -149,5 +150,20 @@ public class ProfissionalService {
         }
 
         return habilidades;
+    }
+
+    public boolean possuiPerfil(Integer idUsuario) {
+        return profissionalRepository.existsById(idUsuario);
+    }
+
+    public ProfissionalAvaliacaoDTO buscarAvaliacao(Integer idUsuario) {
+
+        ProfissionalEntity profissional = profissionalRepository.findById(idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Perfil profissional não encontrado."
+                ));
+
+        return new ProfissionalAvaliacaoDTO(profissional.getAvaliacao());
     }
 }

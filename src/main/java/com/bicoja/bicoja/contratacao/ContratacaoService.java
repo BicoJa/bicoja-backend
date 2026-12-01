@@ -3,11 +3,15 @@ package com.bicoja.bicoja.contratacao;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.bicoja.bicoja.avaliacaoprofissional.AvaliacaoProfissionalRepository;
 import com.bicoja.bicoja.contratacao.dto.ContratacaoResponseDTO;
 import com.bicoja.bicoja.notificacao.NotificacaoService;
 import com.bicoja.bicoja.profissional.ProfissionalEntity;
+import com.bicoja.bicoja.vaga.StatusVaga;
 import com.bicoja.bicoja.vaga.VagaEntity;
 
+import com.bicoja.bicoja.vaga.VagaRepository;
+import com.bicoja.bicoja.vaga.VagaService;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -21,6 +25,9 @@ public class ContratacaoService {
 
     private final ContratacaoRepository contratacaoRepository;
     private final NotificacaoService notificacaoService;
+    private final VagaRepository vagaRepository;
+    private final VagaService vagaService;
+    private final AvaliacaoProfissionalRepository avaliacaoProfissionalRepository;
 
     @Transactional
     public ContratacaoEntity criar(
@@ -161,6 +168,13 @@ public class ContratacaoService {
         contratacao.setStatus(StatusContratacao.CONCLUIDA);
         contratacao.setDataConclusao(LocalDateTime.now());
 
+        // Encerra a vaga e registra sua data de conclusão
+        vagaService.atualizarStatus(
+                contratacao.getVaga().getId(),
+                StatusVaga.ENCERRADA,
+                idUsuario
+        );
+
         ContratacaoEntity salva = contratacaoRepository.save(contratacao);
 
         Integer idProfissional = contratacao.getProfissional().getId_usuario();
@@ -193,5 +207,39 @@ public class ContratacaoService {
                     "Você não tem permissão para acessar esta contratação."
             );
         }
+    }
+    @Transactional(readOnly = true)
+    public List<ContratacaoResponseDTO> listarPorVaga(
+            Integer idVaga,
+            Integer idUsuario) {
+
+        // Busca a vaga ou retorna 404.
+        VagaEntity vaga = vagaRepository.findById(idVaga)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Vaga não encontrada."
+                ));
+
+        // Verifica se a vaga pertence ao contratante autenticado.
+        if (!vaga.getContratante().getIdUsuario().equals(idUsuario)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Você não tem permissão para acessar estas contratações."
+            );
+        }
+
+        // Busca as contratações da vaga.
+        return contratacaoRepository.buscarPorVaga(idVaga)
+                .stream()
+                .map(contratacao -> {
+                    boolean avaliada = avaliacaoProfissionalRepository
+                            .existsByContratacao_Id(contratacao.getId());
+
+                    return ContratacaoResponseDTO.fromEntity(
+                            contratacao,
+                            avaliada
+                    );
+                })
+                .toList();
     }
 }

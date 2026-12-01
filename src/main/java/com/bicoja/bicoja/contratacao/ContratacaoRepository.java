@@ -43,4 +43,14 @@ public interface ContratacaoRepository extends JpaRepository<ContratacaoEntity, 
             @Param("idVaga") Integer idVaga,
             @Param("idUsuario") Integer idUsuario
     );
+    // Lista as contratações vinculadas a uma vaga
+    @Query("""
+        SELECT c
+        FROM ContratacaoEntity c
+        WHERE c.vaga.id = :idVaga
+        ORDER BY c.dataContratacao DESC
+    """)
+    List<ContratacaoEntity> buscarPorVaga(
+            @Param("idVaga") Integer idVaga
+    );
 }

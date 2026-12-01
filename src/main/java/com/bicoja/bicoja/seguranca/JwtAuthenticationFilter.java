@@ -31,8 +31,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authorizationHeader = request.getHeader("Authorization");
 
+        System.out.println("==================================");
+        System.out.println("REQUISIÇÃO: " + request.getRequestURI());
+        System.out.println("AUTHORIZATION PRESENTE: " + (authorizationHeader != null));
+
         if (authorizationHeader == null ||
                 !authorizationHeader.startsWith("Bearer ")) {
+
+            System.out.println("ERRO: Token não enviado ou formato incorreto.");
 
             filterChain.doFilter(request, response);
             return;
@@ -41,12 +47,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authorizationHeader.substring(7);
 
         try {
+            System.out.println("TOKEN RECEBIDO: SIM");
+
             if (!jwtService.validarToken(token)) {
+                System.out.println("ERRO: Token inválido ou expirado.");
+
                 responderNaoAutorizado(response);
                 return;
             }
 
             Integer idUsuario = jwtService.extrairIdUsuario(token);
+
+            System.out.println("TOKEN VALIDADO!");
+            System.out.println("ID DO USUÁRIO: " + idUsuario);
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
@@ -59,6 +72,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .setAuthentication(authentication);
 
         } catch (Exception e) {
+
+            System.out.println("ERRO AO PROCESSAR JWT: " + e.getClass().getSimpleName());
+            System.out.println("MENSAGEM: " + e.getMessage());
+
             SecurityContextHolder.clearContext();
             responderNaoAutorizado(response);
             return;

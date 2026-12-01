@@ -2,6 +2,7 @@ package com.bicoja.bicoja.profissional;
 
 import com.bicoja.bicoja.profissional.dto.CriarProfissionalDTO;
 
+import com.bicoja.bicoja.profissional.dto.ProfissionalAvaliacaoDTO;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -38,5 +39,27 @@ public class ProfissionalController {
         profissionalService.atualizarHabilidades(dto, idUsuario);
 
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/perfil/existe")
+    public ResponseEntity<Boolean> possuiPerfil(
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        boolean existe = profissionalService.possuiPerfil(idUsuario);
+
+        return ResponseEntity.ok(existe);
+    }
+
+    @GetMapping("/perfil")
+    public ResponseEntity<ProfissionalAvaliacaoDTO> buscarAvaliacao(
+            Authentication authentication) {
+
+        Integer idUsuario = (Integer) authentication.getPrincipal();
+
+        return ResponseEntity.ok(
+                profissionalService.buscarAvaliacao(idUsuario)
+        );
     }
 }

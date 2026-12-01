@@ -15,10 +15,16 @@ public record ContratacaoResponseDTO(
         String nomeProfissional,
         StatusContratacao status,
         LocalDateTime dataContratacao,
-        LocalDateTime dataConclusao
+        LocalDateTime dataConclusao,
+        Boolean avaliada
 ) {
-
     public static ContratacaoResponseDTO fromEntity(ContratacaoEntity contratacao) {
+        return fromEntity(contratacao, false);
+    }
+    public static ContratacaoResponseDTO fromEntity(
+            ContratacaoEntity contratacao,
+            Boolean avaliada) {
+
         return new ContratacaoResponseDTO(
                 contratacao.getId(),
                 contratacao.getVaga().getId(),
@@ -29,7 +35,8 @@ public record ContratacaoResponseDTO(
                 contratacao.getProfissional().getUsuario().getNome(),
                 contratacao.getStatus(),
                 contratacao.getDataContratacao(),
-                contratacao.getDataConclusao()
+                contratacao.getDataConclusao(),
+                avaliada
         );
     }
 }
